@@ -1,4 +1,64 @@
 knowledge_sources = {
+    "Arizona Drought Preparedness Report 2025.pdf": {
+      "url": "https://www.azwater.gov/sites/default/files/2026-02/2025_ADPAR_FINAL.pdf",
+      "description": "Arizona Drought Preparedness Report 2025"
+    },
+    "Zuni Youth Enrichment Project - Water is Life-latest.pdf": {
+      "url": "https://www.zyep.org/from-summer-camp-to-community-gardens-the-zuni-youth-enrichment-projects-food-sovereignty-initiatives-flourish-in-2026/",
+      "description": "Zuni Youth Enrichment Project - Water is Life-latest"
+    },
+    "general plan-camp-verde-2026.pdf": {
+      "url": "https://campverde.az.gov/department/development_services/planning_zoning/general_plan.php",
+      "description": "Camp Verde General Plan 2026"
+    },
+    "casa-grande-general-plan.pdf": {
+      "url": "https://casagrandeaz.gov/234/2030-Casa-Grande-General-Plan",
+      "description": "Casa Grande General Plan"
+    },
+    "general-plan-chandler.pdf": {
+      "url": "https://www.chandleraz.gov/GeneralPlan",
+      "description": "Chandler General Plan"
+    },
+    "general-plan-water-resources-2026-coolidge.pdf": {
+      "url": "https://www.coolidgeaz.com/vertical/sites/%7BAE188E70-DD7F-47BE-99EF-B58B70641DF9%7D/uploads/7-Water_Resources_%282035%29%281%29.pdf",
+      "description": "Coolidge General Plan - Water Resources 2026"
+    },
+    "general-plan-cottonwood.pdf": {
+      "url": "https://www.cottonwoodaz.gov/860/General-Plan",
+      "description": "Cottonwood General Plan"
+    },
+    "general-plan-(2026, most recent)-dewey.pdf": {
+      "url": "https://www.dhaz.gov/2417/2026-General-Plan",
+      "description": "Dewey-Humboldt General Plan 2026"
+    },
+    "general-plan-water-resources-flagstaff.pdf": {
+      "url": "https://www.flagstaff.az.gov/5211/Regional-Plan-2045",
+      "description": "Flagstaff General Plan - Water Resources"
+    },
+    "gila-bend-general-plan.pdf": {
+      "url": "https://www.gilabendaz.org/278/General-Plan",
+      "description": "Gila Bend General Plan"
+    },
+    "general-plan-mesa.pdf": {
+      "url": "https://www.mesaaz.gov/Business-Development/Development-Services/Development-Codes-Ordinances-Regulations",
+      "description": "Mesa General Plan"
+    },
+    "general-plan-page.pdf": {
+      "url": "https://cityofpage.org/wp-content/uploads/2023/05/COP_-_2040_General_Plan_Complete_3-1-23.pdf",
+      "description": "Page General Plan"
+    },
+    "2026-scottsdale-water-quality-report.pdf": {
+      "url": "https://www.scottsdaleaz.gov/water/water-quality/water-quality-reports",
+      "description": "2026 Scottsdale Water Quality Report"
+    },
+    "general-plan-tempe.pdf": {
+      "url": "https://www.tempe.gov/government/city-clerk-s-office/election-information/march-12-2024-special-election-general-plan-2050",
+      "description": "Tempe General Plan"
+    },
+    "general-plan-winslow.pdf": {
+      "url": "https://files-backend.assets.thrillshare.com/documents/asset/uploaded_file/4238/Winslowcity/34a02c80-e127-4cf9-bad3-dc4d94507ea7/Winslow_General_Plan_2024_Adopted_07_09_2024.pdf",
+      "description": "Winslow General Plan"
+    },
     "Pesticide and Groundwater Quality.pdf": {
       "url": "https://azdeq.gov/node/4677",
       "description": "Pesticide and Groundwater Quality"
