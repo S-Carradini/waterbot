@@ -1,5 +1,5 @@
 knowledge_sources = {
-    "Arizona Drought Preparedness Report 2025.pdf": {
+    "arizona-drought-preparedness-report-2025.pdf": {
       "url": "https://www.azwater.gov/sites/default/files/2026-02/2025_ADPAR_FINAL.pdf",
       "description": "Arizona Drought Preparedness Report 2025"
     },
@@ -42,10 +42,6 @@ knowledge_sources = {
     "general-plan-mesa.pdf": {
       "url": "https://www.mesaaz.gov/Business-Development/Development-Services/Development-Codes-Ordinances-Regulations",
       "description": "Mesa General Plan"
-    },
-    "general-plan-page.pdf": {
-      "url": "https://cityofpage.org/wp-content/uploads/2023/05/COP_-_2040_General_Plan_Complete_3-1-23.pdf",
-      "description": "Page General Plan"
     },
     "2026-scottsdale-water-quality-report.pdf": {
       "url": "https://www.scottsdaleaz.gov/water/water-quality/water-quality-reports",
@@ -266,14 +262,6 @@ knowledge_sources = {
     "2022-11-colorado-river-shortage-faq.pdf": {
       "url": "https://library.cap-az.com/documents/departments/planning/colorado-river-programs/2024-02-colorado-river-shortage-faq.pdf",
       "description": "2022-11-colorado-river-shortage-faq"
-    },
-    "ADPAR_2023_FINAL.pdf": {
-      "url": "https://www.azwater.gov/sites/default/files/2023-12/ADPAR_2023_FINAL.pdf",
-      "description": "ADPAR 2023 FINAL"
-    },
-    "2023 scottsdale Water Quality Report.pdf": {
-      "url": "https://www.scottsdaleaz.gov/Assets/ScottsdaleAZ/Water/Water+Quality/2023+Water+Quality+Report.pdf",
-      "description": "2023 scottsdale Water Quality Report"
     },
     "ArizonaStrategicVisionforWaterResourcesSustainabilityfor thenextcentury_May2014 (17).pdf": {
       "url": "https://www.azwater.gov/sites/default/files/media/ArizonaStrategicVisionforWaterResourcesSustainability_May2014%20%2817%29.pdf",
@@ -819,10 +807,6 @@ knowledge_sources = {
       "url": "https://static.azdeq.gov/wqd/combined_workgroup_final_report.pdf",
       "description": "Arizona Department of Environmental Quality Recycled Water Work Groups Final Report"
     },
-    "Arizona Drought Preparedness Report 2023.pdf": {
-      "url": "https://www.azwater.gov/sites/default/files/2023-12/ADPAR_2023_FINAL.pdf",
-      "description": "Arizona Drought Preparedness Report 2023"
-    },
     "Conservation: Agriculture.pdf": {
       "url": "https://www.azwater.gov/conservation/agriculture",
       "description": "Conservation: Agriculture"
@@ -890,10 +874,6 @@ knowledge_sources = {
     "University of Colorado Boulder.pdf": {
       "url": "https://wwa.colorado.edu/resources/intermountain-west-climate-dashboard/briefing/water-year-2021-summary",
       "description": "University of Colorado Boulder"
-    },
-    "General Plan - Water Resources.pdf": {
-      "url": "https://www.coolidgeaz.com/vertical/sites/%7BAE188E70-DD7F-47BE-99EF-B58B70641DF9%7D/uploads/Chapter_7-Water_Resources_06192014.pdf",
-      "description": "General Plan - Water Resources"
     },
     "Small Community Environmental Protection Plan.pdf": {
       "url": "https://www.eagaraz.gov/media/491",
@@ -1691,10 +1671,6 @@ knowledge_sources = {
       "url": "https://water.az.gov/permitting-wells/frequently-asked-questions",
       "description": "Ground Water Permits and Wells"
     },
-    "ADPAR.pdf": {
-      "url": "https://www.azwater.gov/sites/default/files/2023-12/ADPAR_2023_FINAL.pdf",
-      "description": "ADPAR"
-    },
     "Active Management Area Overview.pdf": {
       "url": "https://www.azwater.gov/ama/active-management-area-overview",
       "description": "Active Management Area Overview"
@@ -1834,10 +1810,6 @@ knowledge_sources = {
     "Water Resources - Chino Valley, AZ.pdf": {
       "url": "https://www.chinoaz.net/176/Water-Resources",
       "description": "Water Resources | Chino Valley, AZ"
-    },
-    "Drought and Water Shortage Preparedness Plan.pdf": {
-      "url": "https://cottonwoodaz.gov/DocumentCenter/View/4069/City-of-Cottonwood-Drought-and-Water-Shortage-Preparedness-Plan-2020",
-      "description": "Drought and Water Shortage Preparedness Plan"
     },
     "Water Statement and FAQ.pdf": {
       "url": "https://www.elmirageaz.gov/681/Water-Statement-and-FAQ",
