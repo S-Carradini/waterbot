@@ -13,7 +13,7 @@ from fastapi import FastAPI, BackgroundTasks, Depends, HTTPException
 from fastapi import Request, Form
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from fastapi.templating import Jinja2Templates
-from fastapi.responses import HTMLResponse, RedirectResponse, FileResponse, StreamingResponse, JSONResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, FileResponse, StreamingResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware  # ✅ ADDED: CORS middleware import
 
@@ -24,6 +24,7 @@ from managers.pgvector_store import PgVectorStore
 from managers.s3_manager import LocalTranscriptManager
 
 import guardrails
+import monitoring
 import security as websec
 from adapters import blue_prompts
 from adapters.openai import OpenAIAdapter, LLMServiceError
@@ -44,6 +45,8 @@ import pathlib
 import csv
 import io
 from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.datastructures import Headers
+from types import SimpleNamespace
 
 ### Postgres
 import psycopg2
@@ -229,6 +232,51 @@ class RequestSizeLimitMiddleware:
         return await self.app(scope, receive, send)
 
 
+class OriginLockMiddleware:
+    """With ORIGIN_SECRET set, refuses requests that did not come through Cloudflare.
+
+    Off when ORIGIN_SECRET is unset. /healthz (Railway's health check) and Riverbot
+    paths are exempt.
+    """
+
+    def __init__(self, app):
+        self.app = app
+        if websec.ORIGIN_SECRET and len(websec.ORIGIN_SECRET) < websec.ORIGIN_SECRET_MIN_LENGTH:
+            logging.warning("ORIGIN_SECRET is shorter than %d characters; use a long random value.",
+                            websec.ORIGIN_SECRET_MIN_LENGTH)
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        if websec.origin_lock_blocks(scope["path"], Headers(scope=scope)):
+            guardrails.log_event("origin_lock_blocked", path=scope["path"])
+            response = JSONResponse(status_code=403, content={"detail": "Forbidden."})
+            return await response(scope, receive, send)
+        return await self.app(scope, receive, send)
+
+
+class ClientContextMiddleware:
+    """Remembers the visitor's address for the attack-pattern alerts (monitoring.py).
+
+    Only a keyed hash of it is ever logged. Riverbot paths are left as they were.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or websec.is_riverbot_path(scope["path"]):
+            return await self.app(scope, receive, send)
+        client = scope.get("client")
+        request_view = SimpleNamespace(headers=Headers(scope=scope),
+                                       client=SimpleNamespace(host=client[0]) if client else None)
+        token = monitoring.set_client_ip(websec.client_ip(request_view))
+        try:
+            return await self.app(scope, receive, send)
+        finally:
+            monitoring.reset_client_ip(token)
+
+
 class CrossSiteRequestMiddleware(BaseHTTPMiddleware):
     """Rejects state-changing requests sent from other websites (Riverbot paths excluded)."""
 
@@ -382,6 +430,10 @@ app.add_middleware(SessionMiddleware, secret_key=secret_key, max_age=8 * 60 * 60
 # Added last so they run first: oversized and cross-site requests are refused before anything else.
 app.add_middleware(CrossSiteRequestMiddleware)
 app.add_middleware(RequestSizeLimitMiddleware)
+# Traffic that bypassed Cloudflare is refused before any other work (off unless ORIGIN_SECRET is set).
+app.add_middleware(OriginLockMiddleware)
+# Outermost of all, so even refused requests are attributed for the attack-pattern alerts.
+app.add_middleware(ClientContextMiddleware)
 
 # adapter choices
 ADAPTERS: dict[str, object] = {
@@ -411,20 +463,44 @@ db_port = os.getenv("DB_PORT", "5432")
 
 POSTGRES_ENABLED = bool(DATABASE_URL) or all([db_host, db_user, db_password, db_name])
 
+# DB_SSLMODE (e.g. "require") forces an encrypted database connection; unset keeps the
+# driver's default, so nothing changes until it is set.
+DB_SSL_KWARGS = websec.db_ssl_kwargs(os.getenv("DB_SSLMODE"))
+
 DB_PARAMS = {
     "dbname": db_name,
     "user": db_user,
     "password": db_password,
     "host": db_host,
     "port": db_port,
+    **DB_SSL_KWARGS,
 }
 
 
 def _pg_connect():
     """Return a PostgreSQL connection (for messages table). Use for both psycopg2 paths."""
     if DATABASE_URL:
-        return psycopg2.connect(DATABASE_URL)
+        return psycopg2.connect(DATABASE_URL, **DB_SSL_KWARGS)
     return psycopg2.connect(**DB_PARAMS)
+
+
+def _restricted_account_for(cur, table: str) -> bool:
+    """True when `table` exists but this database account does not own it.
+
+    That is the least-privilege app account (scripts/create_app_db_role.sql): the
+    owner already created the table and indexes, so startup skips schema changes
+    instead of failing on them. The owner account behaves exactly as before.
+    """
+    cur.execute(
+        """
+        SELECT NOT pg_has_role(current_user, c.relowner, 'USAGE')
+        FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public' AND c.relname = %s AND c.relkind = 'r';
+        """,
+        (table,),
+    )
+    row = cur.fetchone()
+    return bool(row and row[0])
 
 
 def _ensure_messages_table():
@@ -435,6 +511,11 @@ def _ensure_messages_table():
         conn = _pg_connect()
         conn.autocommit = True
         cur = conn.cursor()
+        if _restricted_account_for(cur, "messages"):
+            cur.close()
+            conn.close()
+            logging.info("Messages table ready (restricted database account; schema changes skipped).")
+            return
         cur.execute("""
             CREATE TABLE IF NOT EXISTS messages (
                 id SERIAL PRIMARY KEY,
@@ -475,6 +556,11 @@ def _ensure_rag_chunks_table():
         conn = _pg_connect()
         conn.autocommit = True
         cur = conn.cursor()
+        if _restricted_account_for(cur, "rag_chunks"):
+            cur.close()
+            conn.close()
+            logging.info("rag_chunks table ready (restricted database account; schema changes skipped).")
+            return
         cur.execute("CREATE EXTENSION IF NOT EXISTS vector;")
         logging.info("pgvector extension enabled (or already present).")
         cur.execute("""
@@ -521,7 +607,7 @@ def get_vector_store():
             "RAG requires PostgreSQL: set DATABASE_URL or DB_HOST, DB_USER, DB_PASSWORD, DB_NAME."
         )
     if DATABASE_URL:
-        return PgVectorStore(db_url=DATABASE_URL, embedding_function=embeddings)
+        return PgVectorStore(db_url=DATABASE_URL, embedding_function=embeddings, connect_kwargs=DB_SSL_KWARGS)
     return PgVectorStore(db_params=DB_PARAMS, embedding_function=embeddings)
 
 
@@ -808,6 +894,9 @@ async def submit_rating_api_post(
         reaction: str = Form(None, description="Optional reaction to the message"),
         userComment: str = Form(None, description="Optional user comment")
     ):
+    # Thumbs up is 1, thumbs down 0 (older pages sent -1). Anything else is a bad request, not a server error.
+    if reaction is not None and reaction not in ("1", "0", "-1"):
+        raise HTTPException(status_code=400, detail="Invalid rating.")
     try:
         session_uuid = request.cookies.get(COOKIE_NAME) or request.state.client_cookie_disabled_uuid
         counter_uuid = await memory.get_message_count_uuid(session_uuid)
@@ -1350,6 +1439,8 @@ async def chat_api_post(
                                  logged_query=refused_record("too_long"), sources_for_log=[])
 
     query = guardrails.normalize(user_query)
+    if monitoring.is_canary(query):
+        guardrails.log_event("canary_input", route="chat")  # attack-tool probe; the reply is unchanged
     context = await memory.recent_blue_questions(session_uuid)
     verdict = await guard.screen(query, context)
     if not verdict.allowed:
@@ -1529,6 +1620,25 @@ async def _serve_react_spa():
     if index_path.exists():
         return FileResponse(str(index_path))
     raise HTTPException(status_code=404, detail="React frontend not found. Please build the frontend first.")
+
+@app.get("/healthz")
+async def healthz():
+    """Railway's health check. Exempt from the origin lock; reveals nothing."""
+    return {"status": "ok"}
+
+
+@app.get("/.well-known/security.txt")
+async def security_txt():
+    """Vulnerability-disclosure contact (RFC 9116; CCPA §7123(c)(6)).
+
+    Served only when SECURITY_CONTACT is set (e.g. "mailto:someone@asu.edu"), so no
+    placeholder contact is ever published.
+    """
+    body = websec.security_txt(os.getenv("SECURITY_CONTACT"), os.getenv("SECURITY_POLICY_URL"))
+    if body is None:
+        raise HTTPException(status_code=404)
+    return Response(content=body, media_type="text/plain; charset=utf-8")
+
 
 # Root and /waterbot: serve React SPA (new Figma design)
 @app.get("/", response_class=HTMLResponse)

@@ -107,6 +107,38 @@ def is_cross_site_request(request, allowed_origins) -> bool:
 
 
 # ---------------------------------------------------------------------------
+# Origin lock: only Cloudflare may reach the app (CCPA §7123(c)(10)-(11), Unit 42 ARTEX)
+# ---------------------------------------------------------------------------
+# A Cloudflare Transform Rule adds this header, with a long random value, to every
+# request Cloudflare forwards to Railway. With ORIGIN_SECRET set, requests without
+# it (anyone going straight to the Railway URL) are refused. Unset = off, which is
+# how local development and the tests run.
+ORIGIN_SECRET_HEADER = "x-origin-verify"
+ORIGIN_SECRET = os.getenv("ORIGIN_SECRET", "").strip()
+# Railway's health check comes from inside Railway, not through Cloudflare.
+ORIGIN_LOCK_EXEMPT_PATHS = frozenset({"/healthz"})
+ORIGIN_SECRET_MIN_LENGTH = 32
+
+
+def has_origin_secret(headers) -> bool:
+    """True when the origin lock is on and the request carries the right secret."""
+    if not ORIGIN_SECRET:
+        return False
+    supplied = (headers.get(ORIGIN_SECRET_HEADER) or "").encode("utf-8")
+    return hmac.compare_digest(supplied, ORIGIN_SECRET.encode("utf-8"))
+
+
+def origin_lock_blocks(path: str, headers) -> bool:
+    """True when the request must be refused because it did not come through Cloudflare.
+
+    Riverbot paths are left as they were.
+    """
+    if not ORIGIN_SECRET or path in ORIGIN_LOCK_EXEMPT_PATHS or is_riverbot_path(path):
+        return False
+    return not has_origin_secret(headers)
+
+
+# ---------------------------------------------------------------------------
 # Client address
 # ---------------------------------------------------------------------------
 TRUSTED_PROXY_HOPS = int(os.getenv("TRUSTED_PROXY_HOPS", "1"))
@@ -118,7 +150,15 @@ def client_ip(request) -> str:
     The proxy appends the real client address to X-Forwarded-For, so the entry
     TRUSTED_PROXY_HOPS from the right is used; entries further left can be
     forged by the client and are ignored.
+
+    When the origin lock is on and the request proved it came through Cloudflare,
+    Cloudflare's CF-Connecting-IP is the visitor's address (the X-Forwarded-For
+    entry would be a Cloudflare server shared by many visitors).
     """
+    if has_origin_secret(request.headers):
+        cf_ip = (request.headers.get("cf-connecting-ip") or "").strip()
+        if cf_ip:
+            return cf_ip
     forwarded = request.headers.get("x-forwarded-for", "")
     hops = [h.strip() for h in forwarded.split(",") if h.strip()]
     if hops and TRUSTED_PROXY_HOPS > 0:
@@ -293,17 +333,64 @@ def csp_header(path: str):
     return name, ADMIN_CSP if path.startswith("/admin") else SPA_CSP
 
 
+def _env_flag(name: str) -> bool:
+    return os.getenv(name, "").strip().lower() in ("1", "true", "yes")
+
+
+# HSTS tells browsers to use HTTPS only. Cloudflare can send it too; this is the app's own
+# copy, off unless ENABLE_HSTS is set. No includeSubDomains by default: other azwaterbot.org
+# subdomains are not ours to commit to HTTPS-only.
+HSTS_VALUE = os.getenv("HSTS_VALUE", "max-age=31536000").strip()
+
+
+def baseline_headers(enable_hsts: bool = False, hsts_value: str = HSTS_VALUE) -> dict:
+    headers = {
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+    }
+    if enable_hsts and hsts_value:
+        headers["Strict-Transport-Security"] = hsts_value
+    return headers
+
+
 # Sent on every non-Riverbot response.
-BASELINE_HEADERS = {
-    "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "strict-origin-when-cross-origin",
-}
+BASELINE_HEADERS = baseline_headers(_env_flag("ENABLE_HSTS"))
+
+
+# ---------------------------------------------------------------------------
+# Database connection encryption (CCPA §7123(c)(2))
+# ---------------------------------------------------------------------------
+_SSLMODES = {"disable", "allow", "prefer", "require", "verify-ca", "verify-full"}
+
+
+def db_ssl_kwargs(value: str | None) -> dict:
+    """Extra connect() arguments for DB_SSLMODE, e.g. {"sslmode": "require"}.
+
+    Empty or unknown values change nothing, so the connection behaves as before.
+    """
+    mode = (value or "").strip().lower()
+    return {"sslmode": mode} if mode in _SSLMODES else {}
 
 # ---------------------------------------------------------------------------
 # Request size
 # ---------------------------------------------------------------------------
 # Largest legitimate body is a translate request (50,000 characters); 1 MB leaves room.
 MAX_REQUEST_BYTES = _env_int("MAX_REQUEST_BYTES", 1_000_000)
+
+
+def security_txt(contact: str | None, policy_url: str | None = None, now: float | None = None) -> str | None:
+    """RFC 9116 security.txt body, or None when no contact is configured.
+
+    Expires is always about six months ahead (the RFC asks for less than a year).
+    """
+    contacts = [c.strip() for c in (contact or "").split(",") if c.strip()]
+    if not contacts or not all(c.startswith(("mailto:", "https://")) for c in contacts):
+        return None
+    expires = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime((now or time.time()) + 182 * 86400))
+    lines = [f"Contact: {c}" for c in contacts] + [f"Expires: {expires}", "Preferred-Languages: en, es"]
+    if policy_url and policy_url.startswith("https://"):
+        lines.append(f"Policy: {policy_url}")
+    return "\n".join(lines) + "\n"
 
 
 def csv_safe(value):

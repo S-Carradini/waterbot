@@ -21,6 +21,8 @@ from dataclasses import dataclass, field
 
 from openai import OpenAI
 
+import monitoring
+
 # ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------
@@ -430,3 +432,4 @@ def check_output(response: str, protected_prompt: str, reference_text: str = "",
 def log_event(event: str, **fields):
     """Structured security event for log monitoring. Never include message text or session IDs."""
     logging.info("security_event %s", json.dumps({"event": event, **fields}, ensure_ascii=False, default=str))
+    monitoring.record_event(event, fields.get("category"))  # attack-pattern alerts
