@@ -70,6 +70,8 @@ jobs:
           pip install -r requirements_full.txt
           pip install --no-deps -r requirements.txt
           pip install -r requirements-dev.txt
+          # Same as the Dockerfile: orjson has unfixed security problems and WaterBot does not need it.
+          pip uninstall -y orjson
         working-directory: application
 
       - name: Run pytest
