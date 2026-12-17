@@ -35,9 +35,15 @@ COPY application/requirements_full.txt /app/
 
 # Install dependencies
 # Install requirements_full.txt first (base dependencies), then requirements.txt (which may override versions)
+# orjson is removed after installing: version 3.13.0 (the newest) has four known security
+# problems with no fix yet (PYSEC-2026-4403 to 4406). WaterBot never uses it; LangChain's
+# helper libraries list it, and langsmith uses Python's own json module without it.
+# tests/test_no_orjson.py checks the app still runs without it. Add it back only once a
+# fixed orjson version is released.
 RUN pip install --upgrade pip && \
     pip install -r requirements_full.txt && \
-    pip install --no-deps -r requirements.txt
+    pip install --no-deps -r requirements.txt && \
+    pip uninstall -y orjson
 
 # Copy the application code
 COPY application/ /app/
