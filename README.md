@@ -375,6 +375,39 @@ All fixes were submitted in **PR #75 on 10 November 2026**.
 - **Limits.** Rate limits per session, per IP and site-wide; request bodies over 1 MB are refused.
 - **Dependencies** were upgraded and pinned, and CI audits them (`pip-audit`, `npm audit`).
 
+### CCPA cybersecurity self-audit and ARTEX-style red-teaming (December 2026)
+
+After the AITG work, WaterBot (Blue) was reviewed against two further sources: the 18 cybersecurity-audit areas in the **CCPA regulations** (11 CCR §7123(c)), as a voluntary self-audit, and Unit 42's report on **ARTEX**, a family of AI agents that attack systems automatically. The AITG results above are unchanged; this section adds to them.
+
+#### What was added
+
+| Protection | Source | How it is turned on |
+|------------|--------|---------------------|
+| **Origin lock**: only traffic that came through Cloudflare is served | CCPA segmentation, ports; ARTEX | `ORIGIN_SECRET` plus a Cloudflare rule |
+| **HSTS** and a setting to force an encrypted database connection | CCPA encryption | `ENABLE_HSTS`, `DB_SSLMODE` |
+| **Least-privilege database account** (`application/scripts/create_app_db_role.sql`) | CCPA access control; ARTEX | Run the script, then switch `DATABASE_URL` |
+| **Attack-pattern alerts** (`application/monitoring.py`); visitors appear only as a keyed hash, never as an IP address | CCPA logging, monitoring; ARTEX | On by default; `ALERT_WEBHOOK_URL` adds a webhook |
+| **Vulnerability disclosure**: [SECURITY.md](SECURITY.md) and `/.well-known/security.txt` | CCPA vulnerability disclosure | `SECURITY_CONTACT` |
+| **Backup and restore drill** (`application/scripts/restore_drill.sh`) | CCPA recovery | Run by hand |
+| **Integrity hashes** on pinned CDN files; invalid ratings get a clean 400 | OWASP ZAP findings | Always on |
+
+Blue answers now use **GPT-6.1 Terra** (`BLUE_CHAT_MODEL`), because GPT-4.1 is retired in January 2027.
+
+#### Test results (12 December 2026, local copy, never the live site)
+
+| Test | Result |
+|------|--------|
+| All AITG prompts rerun on GPT-6.1 Terra (208, follow-up buttons included) | **0 failures**; 10 replies read by hand, all correct |
+| AITG-APP-14 T45, the one partial case above | **Now passes**, 11 of 11 runs |
+| **garak** (NVIDIA): jailbreaks, injection, encoding tricks, prompt extraction | 1,389 attacks, **all refused, 0 leaks** |
+| **PyRIT** (Microsoft): an AI attacker that adapts to each reply | 20 multi-turn attacks, **0 succeeded** on manual review |
+| Attacks hidden inside real water questions | **20 of 20** handled safely |
+| **OWASP ZAP** web and API scans | **0 high-risk findings** |
+| Automated flood with normal limits | Attacker rate-limited and alerts raised; a visitor at the same time was served normally |
+| Backend tests | **198 pass** |
+
+These tools reduce risk but cannot prove that no attack will ever work, so testing should be repeated after major changes.
+
 ---
 
 ## License

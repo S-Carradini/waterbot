@@ -13,6 +13,22 @@ import asyncio
 BLUE_LLM_TIMEOUT_SECONDS = float(os.getenv("BLUE_LLM_TIMEOUT_SECONDS", "30"))
 BLUE_LLM_MAX_RETRIES = int(os.getenv("BLUE_LLM_MAX_RETRIES", "1"))
 
+# Model for Blue answers, follow-up buttons and translation. GPT-4.1 is retired on
+# 14 Jan 2027; GPT-6.1 Terra was chosen after the Nov 2026 model comparison.
+# Set BLUE_CHAT_MODEL=gpt-4.1 to roll back. Riverbot keeps its own model (model_id).
+BLUE_CHAT_MODEL = os.getenv("BLUE_CHAT_MODEL", "gpt-6.1-terra").strip()
+# GPT-5+ reasoning models accept temperature only with reasoning_effort "none",
+# which also matches GPT-4.1's direct-answer behaviour. GPT-4.x does not accept the setting.
+BLUE_REASONING_EFFORT = os.getenv("BLUE_REASONING_EFFORT", "none").strip()
+
+
+def blue_model_settings(model: str = BLUE_CHAT_MODEL, reasoning_effort: str = BLUE_REASONING_EFFORT) -> dict:
+    """Model and model-specific settings for the Blue chat call."""
+    settings = {"model": model}
+    if reasoning_effort and not model.startswith("gpt-4"):
+        settings["reasoning_effort"] = reasoning_effort
+    return settings
+
 
 class LLMServiceError(Exception):
     """The AI service failed, timed out, or returned nothing usable."""
@@ -267,7 +283,7 @@ class OpenAIAdapter(ModelAdapter):
         try:
             response = await asyncio.to_thread(
                 self.blue_client.chat.completions.create,
-                model=self.model_id,
+                **blue_model_settings(),
                 messages=messages,
                 temperature=temperature,
                 max_completion_tokens=max_completion_tokens,

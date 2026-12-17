@@ -4,6 +4,7 @@ ecr_auth.sh
 # Markdown documentation files
 *.md
 !docs/*.md
+!SECURITY.md
 
 # Mac OS files
 .DS_Store
@@ -194,3 +195,9 @@ frontend/test-results/
 .claude/
 .playwright-mcp/
 iac/
+
+# Production message exports contain visitors' questions (personal data). Never commit them.
+application/scripts/prod_database_messages*
+application/scripts/*messages*.csv
+*messages_export*
+application/scripts/latest_messages.txt

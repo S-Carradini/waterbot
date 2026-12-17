@@ -1,0 +1,21 @@
+# Dependabot security updates (CCPA §7123(c)(5) patch management).
+# open-pull-requests-limit: 0 turns off routine version-bump PRs, so Dependabot only opens a PR
+# when a dependency has a known security advisory. Needs "Dependabot alerts" and "Dependabot
+# security updates" switched on in the repository settings (repo admin).
+version: 2
+updates:
+  - package-ecosystem: "pip"
+    directory: "/application"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+  - package-ecosystem: "npm"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0

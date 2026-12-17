@@ -59,17 +59,20 @@ class PgVectorStore(VectorStoreBase):
         db_params: Optional[Dict[str, Optional[str]]] = None,
         db_url: Optional[str] = None,
         embedding_function: Optional[Any] = None,
+        connect_kwargs: Optional[Dict[str, str]] = None,
     ):
         if not db_params and not db_url:
             raise ValueError("Provide either db_params or db_url")
         self._db_params = db_params
         self._db_url = db_url
         self._embedding_function = embedding_function
+        # Extra libpq settings for db_url connections, e.g. {"sslmode": "require"}.
+        self._connect_kwargs = dict(connect_kwargs or {})
         logging.info("PgVectorStore initialized (pgvector backend)")
 
     def _connect(self):
         if self._db_url:
-            conn = psycopg.connect(self._db_url)
+            conn = psycopg.connect(self._db_url, **self._connect_kwargs)
         else:
             conn = psycopg.connect(**_filter_params(self._db_params or {}))
         register_vector(conn)
